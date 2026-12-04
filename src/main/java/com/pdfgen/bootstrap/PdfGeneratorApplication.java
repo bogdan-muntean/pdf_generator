@@ -17,12 +17,17 @@ public class PdfGeneratorApplication {
 
     public static void main(String[] args) {
         boolean serve = args.length > 0 && args[0].equals("serve");
+        boolean control = args.length > 0 && args[0].equals("control");
         if (serve) {
             int code = ServeLauncher.launch(args);
             if (code != 0) {
                 System.exit(code);
             }
             return; // the web server threads keep the application running until Quit
+        }
+        if (control) {
+            ControlPanel.launch(args);
+            return;
         }
         SpringApplication app = new SpringApplication(PdfGeneratorApplication.class);
         app.setWebApplicationType(WebApplicationType.NONE);

@@ -137,7 +137,10 @@
                         <id>npm-ci</id>
                         <phase>generate-resources</phase>
                         <goals><goal>npm</goal></goals>
-                        <configuration><arguments>ci --no-audit --no-fund</arguments></configuration>
+                        <configuration>
+                            <arguments>install --no-audit --no-fund --prefer-offline</arguments>
+                            <skip>${skip.npm.install}</skip>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>npm-build</id>

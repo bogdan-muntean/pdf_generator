@@ -15,6 +15,7 @@ const CONTACT_TYPES = [
 export function SectionEditor({ section, index, count }: { section: Section; index: number; count: number }) {
   const { update, base } = useEditor();
   const [open, setOpen] = useState(true);
+  const [extractorOpen, setExtractorOpen] = useState(false);
   const baseSection = base ? findById(base.sections, section.id) : undefined;
   const path = paths.section(section, index);
   const at = (draft: Doc) => draft.sections[index];
@@ -28,6 +29,11 @@ export function SectionEditor({ section, index, count }: { section: Section; ind
         })} />
       )}
       <button type="button" className="link" onClick={() => setOpen(!open)}>{open ? 'collapse' : 'expand'}</button>
+      {(section.kind === 'text' || section.kind === 'list') && (
+        <button type="button" className="extract-header-button" onClick={() => setExtractorOpen(!extractorOpen)}>
+          {extractorOpen ? 'Close extractor' : section.kind === 'text' ? 'Extract paragraphs' : 'Extract bullets'}
+        </button>
+      )}
       <RowTools index={index} count={count} removeLabel="Remove section"
         onMove={(delta) => update((d) => move(d.sections, index, delta))}
         onRemove={() => confirm(`Remove section "${section.title}"?`) && update((d) => { d.sections.splice(index, 1); })} />
@@ -47,24 +53,28 @@ export function SectionEditor({ section, index, count }: { section: Section; ind
         <>
           <Check label="Start on a new page" checked={!!section.pageBreakBefore}
             onChange={(v) => update((d) => { const s = at(d); if (v) s.pageBreakBefore = true; else delete s.pageBreakBefore; })} />
-          <SectionBody section={section} index={index} baseSection={baseSection} path={path} />
+          <SectionBody section={section} index={index} baseSection={baseSection} path={path}
+            extractorOpen={extractorOpen} onExtractorToggle={() => setExtractorOpen(!extractorOpen)} />
         </>
       )}
     </Card>
   );
 }
 
-function SectionBody({ section, index, baseSection, path }: {
+function SectionBody({ section, index, baseSection, path, extractorOpen, onExtractorToggle }: {
   section: Section; index: number; baseSection: Section | undefined; path: string;
+  extractorOpen?: boolean; onExtractorToggle?: () => void;
 }) {
   switch (section.kind) {
     case 'contact': return <ContactEditor section={section} index={index} baseSection={baseSection} path={path} />;
     case 'text':
       return <TextItemsEditor items={section.items} label="Paragraph" multiline listPath={`${path}.items`}
-        get={(d) => d.sections[index].items as TextItem[]} addLabel="+ paragraph" />;
+        get={(d) => d.sections[index].items as TextItem[]} addLabel="+ paragraph"
+        extractorOpen={extractorOpen} onExtractorToggle={onExtractorToggle} />;
     case 'list':
-      return <TextItemsEditor items={section.items} label="Item" listPath={`${path}.items`}
-        get={(d) => d.sections[index].items as TextItem[]} addLabel="+ item" />;
+      return <TextItemsEditor items={section.items} label="Bullet" listPath={`${path}.items`}
+        get={(d) => d.sections[index].items as TextItem[]} addLabel="+ bullet"
+        extractorOpen={extractorOpen} onExtractorToggle={onExtractorToggle} />;
     case 'lines':
       return <TextItemsEditor items={section.items} label="Line" listPath={`${path}.items`}
         get={(d) => d.sections[index].items as TextItem[]} addLabel="+ line" />;
@@ -75,18 +85,61 @@ function SectionBody({ section, index, baseSection, path }: {
 
 // ---- generic list of texts (paragraphs, list items, bullets) -------------------------------------
 
-function TextItemsEditor({ items, get, label, multiline, listPath, addLabel }: {
+function TextItemsEditor({ items, get, label, multiline, listPath, addLabel, extractorOpen, onExtractorToggle }: {
   items: TextItem[]; get: (draft: Doc) => TextItem[]; label: string; multiline?: boolean; listPath: string;
-  addLabel: string;
+  addLabel: string; extractorOpen?: boolean; onExtractorToggle?: () => void;
 }) {
   const { update } = useEditor();
+  const [localExtractorOpen, setLocalExtractorOpen] = useState(false);
+  const [extractionText, setExtractionText] = useState('');
+  const [separator, setSeparator] = useState('.');
   const setText = (i: number, text: string) => update((d) => {
     const list = get(d);
     const item = list[i];
     list[i] = typeof item === 'string' ? text : { ...item, text };
   });
+  const isExtractorOpen = extractorOpen ?? localExtractorOpen;
+  const toggleExtractor = onExtractorToggle ?? (() => setLocalExtractorOpen(!localExtractorOpen));
   return (
     <div className="text-items">
+      {(label === 'Paragraph' || label === 'Bullet') && (
+        <>
+          {!onExtractorToggle && <button type="button" className="extract-toggle" onClick={toggleExtractor}>
+            {isExtractorOpen ? 'Close extractor' : `Extract ${label.toLowerCase()}s from text`}
+          </button>}
+          {isExtractorOpen && (
+            <div className="extractor">
+              <div className="extractor-title">Extract {label.toLowerCase()}s</div>
+              <div className="extractor-layout">
+                <Field label="Text to split" value={extractionText} multiline
+                  placeholder={`Paste all ${label.toLowerCase()}s here`}
+                  onChange={setExtractionText} />
+                <div className="extractor-action">
+                  <Field label="Separator" value={separator} placeholder="."
+                    onChange={setSeparator} />
+                  <button type="button" className="extract-button"
+                    disabled={!extractionText.trim() || !separator}
+                    onClick={() => {
+                      const parts = extractionText
+                        .split(separator)
+                        .map((part) => part.trim())
+                        .map((part) => /[.!?]$/.test(part) ? part : `${part}.`)
+                        .filter(Boolean);
+                      if (!parts.length) return;
+                      update((d) => {
+                        const list = get(d);
+                        list.splice(0, list.length, ...parts);
+                      });
+                    }}>
+                    Update {label.toLowerCase()}s
+                  </button>
+                </div>
+              </div>
+              <span className="muted">The separator defaults to a period (.).</span>
+            </div>
+          )}
+        </>
+      )}
       {items.map((item, i) => (
         <div className="row" key={`${i}-${typeof item === 'string' ? '' : item.id}`}>
           <Field label={`${label} ${i + 1}`} value={textOf(item)} multiline={multiline ?? textOf(item).length > 90}
@@ -229,10 +282,47 @@ function CategoriesEditor({ items, index, baseSection, path }: {
   items: Category[]; index: number; baseSection: Section | undefined; path: string;
 }) {
   const { update, base } = useEditor();
+  const [extractorOpen, setExtractorOpen] = useState(false);
+  const [extractText, setExtractText] = useState('');
+  const [separator, setSeparator] = useState('.');
   const at = (d: Doc) => (d.sections[index] as Extract<Section, { kind: 'categories' }>).items;
   const baseItems = baseSection?.kind === 'categories' ? baseSection.items : undefined;
   return (
     <>
+      <button type="button" className="extract-toggle" onClick={() => setExtractorOpen(!extractorOpen)}>
+        {extractorOpen ? 'Close extractor' : 'Extract labels and values'}
+      </button>
+      {extractorOpen && <div className="extractor">
+        <div className="extractor-title">Extract labels and values</div>
+        <div className="extractor-layout">
+          <Field label="Text to split" value={extractText} multiline placeholder="Label: value 1; value 2. Another label: value."
+            onChange={setExtractText} />
+          <div className="extractor-action">
+            <Field label="Separator" value={separator} placeholder="." onChange={setSeparator} />
+            <button type="button" className="extract-button" disabled={!extractText.trim() || !separator}
+              onClick={() => {
+                const parsed = extractText.split(separator).map((part) => part.trim()).filter(Boolean).map((part) => {
+                  const colon = part.indexOf(':');
+                  const label = (colon < 0 ? part : part.slice(0, colon)).trim();
+                  const valuesText = colon < 0 ? '' : part.slice(colon + 1).trim();
+                  // The PDF template adds the display colon after the label, so keep it out of the stored label.
+                  return { label: label.replace(/\s*:\s*$/, '').trim(), values: valuesText.split(';').map((v) => v.trim()).filter(Boolean) };
+                }).filter((category) => category.label !== '');
+                if (!parsed.length) return;
+                update((d) => {
+                  const all = at(d);
+                  const ids = all.map((c) => c.id);
+                  all.splice(0, all.length, ...parsed.map((category, i) => ({
+                    id: uniqueId(slug(category.label), ids.slice(0, i)),
+                    label: category.label,
+                    values: category.values,
+                  })));
+                });
+              }}>Update labels and values</button>
+          </div>
+        </div>
+        <span className="muted">The separator defaults to a period (.). Values after each label may be separated by semicolons.</span>
+      </div>}
       {items.map((category, i) => {
         const baseCategory = findById(baseItems, category.id);
         const categoryPath = paths.item(path, category, i);

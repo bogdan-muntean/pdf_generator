@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type DocumentSummary, type DocumentType, type EditView, type RestoreReport } from './api';
 import { DocumentEditor } from './DocumentEditor';
 import { EditorContext } from './EditorContext';
@@ -29,6 +29,10 @@ function coalesceKey(element: Element | null): string | undefined {
 }
 
 export function App() {
+  const [widths, setWidths] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('pdfgen.panel-widths') ?? '[230,1,1]') as number[]; }
+    catch { return [230, 1, 1]; }
+  });
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [images, setImages] = useState<string[]>([]);
   const [current, setCurrent] = useState<EditView | null>(null);
@@ -47,6 +51,22 @@ export function App() {
   const [mode, setMode] = useState<DocumentType>(() =>
     (localStorage.getItem(MODE_KEY) === 'cover-letter' ? 'cover-letter' : 'cv'));
   useEffect(() => { localStorage.setItem(MODE_KEY, mode); }, [mode]);
+  useEffect(() => { localStorage.setItem('pdfgen.panel-widths', JSON.stringify(widths)); }, [widths]);
+
+  const startResize = (boundary: number, event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const initial = [...widths];
+    const onMove = (e: PointerEvent) => {
+      const delta = e.clientX - startX;
+      setWidths(boundary === 0
+        ? [Math.max(170, Math.min(520, initial[0] + delta)), initial[1], initial[2]]
+        : [initial[0], Math.max(360, initial[1] + delta), Math.max(300, initial[2] - delta)]);
+    };
+    const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp, { once: true });
+  };
 
   const dirty = !!current && !!draft && !same(draft, current.tree);
 
@@ -357,7 +377,8 @@ export function App() {
   }
 
   return (
-    <div className="app">
+    <div className="app" style={{ gridTemplateColumns:
+      `${widths[0]}px 6px minmax(360px, ${widths[1]}fr) 6px minmax(300px, ${widths[2]}fr)` }}>
       <aside>
         <div className="modes" role="tablist" aria-label="Document type">
           {MODES.map(([type, label]) => (
@@ -380,6 +401,9 @@ export function App() {
         </div>
         <button type="button" className="quit" onClick={quit}>Quit app</button>
       </aside>
+
+      <div className="resize-handle" role="separator" aria-label="Resize sidebar" aria-orientation="vertical"
+        onPointerDown={(e) => startResize(0, e)} />
 
       <section className="editor-pane">
         {current && draft ? (
@@ -428,6 +452,9 @@ export function App() {
         )}
       </section>
 
+      <div className="resize-handle" role="separator" aria-label="Resize preview" aria-orientation="vertical"
+        onPointerDown={(e) => startResize(1, e)} />
+
       <section className="preview-pane">
         <div className="muted status">{previewState}</div>
         {previewUrl && current ? <iframe title="PDF preview" src={previewUrl} /> : <div className="empty">Preview</div>}
@@ -448,18 +475,26 @@ function DocumentTree({ documents, mode, currentId, onOpen, onNewVariant, onDele
   documents: DocumentSummary[]; mode: DocumentType; currentId: string | undefined; onOpen: (id: string) => void;
   onNewVariant: (parentId: string) => void; onDelete: (id: string) => void;
 }) {
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) => setCollapsed((old) => {
+    const next = new Set(old);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
   const readable = documents.filter((d) => !d.loadError && d.type);
   const broken = documents.filter((d) => d.loadError || !d.type);
   const children = (parentId: string) => readable.filter((d) => d.parentId === parentId);
   const renderNode = (doc: DocumentSummary, depth: number): ReactNode => (
     <li key={doc.id} className={doc.variant ? 'variant' : 'base'} style={{ paddingLeft: 12 + depth * 14 }}>
       <DocLink doc={doc} active={currentId === doc.id} onOpen={onOpen} />
+      {children(doc.id).length > 0 && <button type="button" className="tree-toggle" aria-label={`${collapsed.has(doc.id) ? 'Expand' : 'Collapse'} ${doc.id}`}
+        aria-expanded={!collapsed.has(doc.id)} onClick={() => toggle(doc.id)}>{collapsed.has(doc.id) ? '▸' : '▾'}</button>}
       <button type="button" className="link" title={`Create a variant of ${doc.id}`}
         onClick={() => onNewVariant(doc.id)}>+ variant</button>
       <button type="button" className="link danger"
         title={children(doc.id).length ? `Delete ${doc.id} and every variant built on it` : `Delete ${doc.id}`}
         onClick={() => onDelete(doc.id)}>delete</button>
-      {children(doc.id).length > 0 && <ul>{children(doc.id).map((child) => renderNode(child, depth + 1))}</ul>}
+      {children(doc.id).length > 0 && !collapsed.has(doc.id) && <ul>{children(doc.id).map((child) => renderNode(child, depth + 1))}</ul>}
     </li>
   );
   return (

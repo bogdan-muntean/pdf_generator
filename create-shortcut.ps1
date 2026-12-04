@@ -39,6 +39,8 @@ $instanceFile = Join-Path $root 'run\instance.properties'
 $jdk = Get-OrInstallJdk
 $env:JAVA_HOME = $jdk                        # this process only: mvnw.cmd and the checks below use it
 $env:Path = (Join-Path $jdk 'bin') + ';' + $env:Path
+# Keep npm's cache inside this project: the global Windows cache may be locked/corrupt (EEXIST/EPERM).
+$env:npm_config_cache = Join-Path $root 'run\npm-cache'
 Write-Host ""
 
 function Get-RunningPort {
@@ -130,7 +132,7 @@ foreach ($folder in $targets) {
     $path = Join-Path $folder 'PDF Generator.lnk'
     $shortcut = $shell.CreateShortcut($path)
     $shortcut.TargetPath = $javaw
-    $shortcut.Arguments = "-jar `"$jar`" serve"
+    $shortcut.Arguments = "-jar `"$jar`" control"
     $shortcut.WorkingDirectory = $root          # so data\, output\, logs\ and run\ resolve to this folder
     $shortcut.IconLocation = "$icon,0"
     $shortcut.Description = 'PDF Generator - CVs and cover letters (local)'
