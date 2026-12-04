@@ -14,6 +14,8 @@ Decisions behind this plan: `docs/adr/`.
 
 ## Architecture (hexagonal)
 
+> This is the original sketch; the current overview is [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ```
               ┌──────────────── adapters ─────────────────┐
   CLI (picocli) ─┐                                         │

@@ -91,6 +91,8 @@ README.md                 how to run
 docs/PLAN.md              project plan / roadmap
 docs/adr/                 architecture decision records
 docs/DATA_FORMAT.md       data file reference
+docs/USER_GUIDE.md        how to use the app; docs/ARCHITECTURE.md = code overview
+docs/showcase/            project page + LinkedIn texts for presenting the project (fictional samples only)
 .claude/agents/           lead-architect agent definition
 src/main/java/...         application code (domain / application / adapters)
 src/main/resources/       themes/index.txt + themes/<type>/<name>/ (cv/classic, cover-letter/classic|modern), fonts/, launcher/ (icons), application.yml

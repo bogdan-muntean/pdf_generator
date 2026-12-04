@@ -5,6 +5,17 @@ Local generator for career documents: **CVs and cover letters**. Keep **one base
 have variants of its own (for example `cv-en` → `cv-en-fullstack` → `cv-en-fullstack-luxoft`).
 It runs only on your machine and makes no network calls.
 
+## Documentation
+
+| For | Read |
+|-----|------|
+| Using the app (variants, cover letters, backup, delete…) | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
+| Writing documents by hand (YAML format) | [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) |
+| Understanding or changing the code | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CLAUDE.md](CLAUDE.md) |
+| Why things are the way they are | [docs/adr/](docs/adr/README.md) (31 decision records) |
+| Roadmap | [docs/PLAN.md](docs/PLAN.md) |
+| Presenting the project (personal page, LinkedIn) | [docs/showcase/](docs/showcase/PROJECT_PAGE.md) |
+
 ## Install on a new computer
 
 You need only Windows 10/11 and an internet connection the first time. Git, Maven and Node are not needed.
@@ -54,45 +65,18 @@ Double-click **PDF Generator**:
 
 ## Editing in the app
 
-The screen has three columns: **documents** | **editor** | **PDF preview**. At the top of the documents column
-the **CVs | Cover letters** switch selects the mode: each mode lists only its own documents, with variants under
-the document they extend. Files that cannot be read are listed under *Needs fixing* with the reason.
+The screen has three columns: **documents** | **editor** | **PDF preview**. The **CVs | Cover letters** switch at the
+top of the documents column selects the mode; variants are listed under the document they extend.
 
-- **+ new document**: choose *CV* or *Cover letter* and a name (e.g. `cv-de`, `cover-letter-de`). It starts with
-  the usual empty sections (a letter: sender, recipient, body, salutation and closing).
+- **+ new document** (choose CV or cover letter), **+ variant** on any document, **delete** (removes the document and
+  all its variants, with a recoverable copy), **Save** (Ctrl+S), **Undo/Redo**, **Download PDF**.
+- A variant opens as the full document; only what differs from its parent is stored, and *revert* goes back to the
+  parent's version.
+- Cover letters have a *Letter* card and two themes (*Classic*, *Modern*); CVs can have an uploaded photo.
+- **Backup…** saves everything into one ZIP wherever you choose; **Restore…** brings it back (checked first, with a
+  safety copy of your current data).
 
-- Click a document. Each section is a card: change its **title**, its items and bullets, move them with ↑ ↓,
-  remove them with ✕, or add new ones (*+ entry*, *+ bullet*, *+ category*, *+ add section*…).
-- The preview on the right follows what you type, before you save. Problems (for example an empty heading) appear
-  under the field and at the top of the editor.
-- **↶ Undo / ↷ Redo** (Ctrl+Z / Ctrl+Y) step back and forward through your edits. A word typed in one field is one
-  step. If you undo and then change something, the undone steps are gone and your new change becomes the latest.
-  The history survives Save and is cleared when you open another document. *Discard* can be undone too.
-- **Save** (or Ctrl+S) writes the file. The previous version is kept in `data\.history\`.
-- **+ variant** next to any document creates a variant of it, also of a variant (up to 5 levels). A variant opens
-  as the full document: edit anything, and on save only what differs from its **parent** is stored. Changed
-  elements show *changed in this variant* with a *revert* button (back to the parent's version). Everything you
-  did not touch keeps following the parent, and through it the base.
-- **Photo** (CVs): pick one from `data\assets\`, or **Upload photo…** (JPEG/PNG, up to 10 MB). The file is copied
-  into `data\assets\` and its location/camera data (EXIF/GPS) is removed.
-- **Cover letters** have a *Letter* card (salutation, closing, optional signature, date and subject), the sender
-  (contact lines), the recipient lines and the paragraphs. Keep `[Company Name]`-style placeholders in the base
-  letter and make one variant per company.
-- **Theme** (Document settings): choose among the themes of the document's type. Cover letters have *Classic*
-  (Times New Roman) and *Modern* (Arial, centred blue header). A variant can switch only the theme.
-- **delete** next to any document deletes it **together with every variant built on it** (2nd, 3rd level…).
-  A dialog lists all of them first. A copy of the deleted files is kept in
-  `data\.history\delete-<name>-<time>.zip`. Photos are not deleted.
-- **Backup…** saves all documents and photos into one ZIP. Chrome/Edge ask where to save it (any folder,
-  e.g. a USB stick); other browsers put it in Downloads.
-- **Restore…** picks a backup ZIP and, after you confirm, **replaces all documents and photos** with the backup's.
-  The file is checked completely first; if anything is wrong, nothing changes. Your data from just before is saved
-  in `data\.history\restore-<time>.zip` (the last 5 are kept), so a restore can be undone by restoring that file.
-  The same works for a `delete-….zip`, but as a full replace: documents created since are removed. To get back only
-  the deleted files, copy them out of that ZIP into `data\`.
-- Buttons are highlighted in the app's blue when you hover them; Tab shows a focus ring.
-- If the file changes on disk while you edit (for example in VS Code), the editor tells you and offers to reload.
-- The first save of a file written by hand rewrites it in a tidy format and drops its comments (you are asked first).
+Everything is explained, with examples and troubleshooting, in the [user guide](docs/USER_GUIDE.md).
 
 Other launchers:
 
